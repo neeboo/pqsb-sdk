@@ -1,5 +1,7 @@
 # pqsb-sdk
 
+[![npm](https://img.shields.io/npm/v/pqsb-sdk)](https://www.npmjs.com/package/pqsb-sdk)
+
 Quantum-safe Bitcoin vaults, as a library: **create a vault, sign its spend, prove ownership by message** — no wallet
 required.
 
@@ -8,7 +10,7 @@ operation but a **search**: the spender looks for values that satisfy the lock, 
 that takes. This package gives you the three things a wallet or a market needs.
 
 ```sh
-npm install pqsb-sdk
+npm install pqsb-sdk        # 0.1.0, published 2026-12-08
 ```
 
 ## Create a vault
