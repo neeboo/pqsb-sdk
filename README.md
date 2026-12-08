@@ -8,7 +8,7 @@ operation but a **search**: the spender looks for values that satisfy the lock, 
 that takes. This package gives you the three things a wallet or a market needs.
 
 ```sh
-npm install pqsb-sdk            # or: npm install github:neeboo/pqsb-sdk
+npm install pqsb-sdk
 ```
 
 ## Create a vault
@@ -70,7 +70,7 @@ verifyMessage('a different message', signed.signature, signed.pubkey);   // fals
 Signatures are compact (`r ‖ s`, 64 bytes, hex). Verification also accepts DER, and accepts the 64-byte hex scalar form
 the vault JSON carries instead of a `bigint`.
 
-## Runestones
+## QRunes (quantum-safe runes)
 
 For runes work: `etchRunestone`, `mintRunestone`, `transferRunestone` build the `OP_RETURN` payload, including the PQSB
 tags (level, step, per-step).
