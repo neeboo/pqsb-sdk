@@ -31,7 +31,19 @@
     "runes",
     "p2wsh"
   ],
+  "author": "neeboo",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/neeboo/pqsb-sdk.git"
+  },
+  "bugs": {
+    "url": "https://github.com/neeboo/pqsb-sdk/issues"
+  },
+  "homepage": "https://github.com/neeboo/pqsb-sdk#readme",
+  "publishConfig": {
+    "access": "public"
+  },
   "dependencies": {
     "@noble/hashes": "^2.5.0",
     "bitcoinjs-lib": "^7.0.5",
