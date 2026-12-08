@@ -1,0 +1,44 @@
+{
+  "name": "pqsb-sdk",
+  "version": "0.1.0",
+  "description": "Quantum-safe Bitcoin vaults: create, spend, sign messages \u2014 no wallet required",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test 'test/*.test.mjs'",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "bitcoin",
+    "pqsb",
+    "quantum",
+    "post-quantum",
+    "runes",
+    "p2wsh"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@noble/hashes": "^2.5.0",
+    "bitcoinjs-lib": "^7.0.5",
+    "tiny-secp256k1": "^2.2.5"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "@types/node": "^26.6.11"
+  }
+}
