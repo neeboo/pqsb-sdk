@@ -16,9 +16,9 @@ The new lock is ~20x cheaper to spend at the same forgery bound:
 
 Each step is finished only when it matches the fixtures in `test/vectors/`, which come from the upstream implementation.
 
-- [ ] **1. Script** — build the witness script for a lock, byte for byte identical to `script` in
-      `test/vectors/level64.lock.json` (2,686 B, 201 ops).  This is the hard one: groups, joins, tags, lookups, and the
-      order the schedule runs them in.
+- [x] **1. Script** — build the witness script for a lock, byte for byte identical to `script` in
+      `test/vectors/level64.lock.json` (2,686 B, 201 ops).  Done: `src/tags.ts` builds it byte for byte at levels 64
+      and 80 (`test/tags.test.mjs`).
 - [ ] **2. Address** — `sha256(script)` under a P2WSH address, equal to the upstream address for the same lock.
 - [ ] **3. Predicate** — the opening check the script makes, ported from `qsb2/predicate.py`, validated against the
       upstream witness in `test/vectors/level64.spend.hex`.

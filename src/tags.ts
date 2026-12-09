@@ -1,0 +1,187 @@
+/**
+ * The lock with tags over groups: what upstream makes now.
+ *
+ * Eight positions in three groups.  A group's witness numbers are joined into one number (`2` = |w0 - w1|, `3` =
+ * w0 + w1 - w2, `4` = w0 - w1 + w2), and that number picks a further commitment out of the pool, which must be opened
+ * by its tag — SHA-256 of the opening, tested through RIPEMD160.  A forger who saw a spend may reorder the openings, but
+ * moving one inside a group changes the joined number, which points at a different commitment, whose tag they do not
+ * have.  That is what replaced pins.
+ *
+ * Ported from qsb2/p2wsh_tags.py (script_of, events) and qsb2/script.py (push, num).  The test in `test/tags.test.mjs`
+ * compiles the same lock as upstream and compares the script byte for byte.
+ */
+import { hash160 } from './codec.js';
+
+const OP_0 = 0x00;
+const OP_PUSHDATA1 = 0x4c;
+const OP_PUSHDATA2 = 0x4d;
+const OP_1 = 0x51;
+const OP_2DROP = 0x6d;
+const OP_DROP = 0x75;
+const OP_OVER = 0x78;
+const OP_PICK = 0x79;
+const OP_ROLL = 0x7a;
+const OP_SIZE = 0x82;
+const OP_EQUALVERIFY = 0x88;
+const OP_ABS = 0x90;
+const OP_ADD = 0x93;
+const OP_SUB = 0x94;
+const OP_HASH160 = 0xa9;
+const OP_RIPEMD160 = 0xa6;
+const OP_CODESEPARATOR = 0xab;
+const OP_CHECKSIG = 0xac;
+const OP_CHECKSIGVERIFY = 0xad;
+const OP_2DUP = 0x6e;
+const OP_3DUP = 0x6f;
+
+export const GROUPS = 'ABCD';
+export const JOINS: Record<string, number[]> = {
+  '2': [OP_2DUP, OP_SUB, OP_ABS],
+  '3': [OP_3DUP, OP_SUB, OP_ADD],
+  '4': [OP_3DUP, OP_SUB, OP_SUB],
+};
+
+const push = (data: Uint8Array): Buffer => {
+  const n = data.length;
+  if (n === 0) return Buffer.from([OP_0]);
+  if (n <= 75) return Buffer.concat([Buffer.from([n]), Buffer.from(data)]);
+  if (n <= 255) return Buffer.concat([Buffer.from([OP_PUSHDATA1, n]), Buffer.from(data)]);
+  if (n <= 520) {
+    const length = Buffer.alloc(2);
+    length.writeUInt16LE(n, 0);
+    return Buffer.concat([Buffer.from([OP_PUSHDATA2]), length, Buffer.from(data)]);
+  }
+  throw new Error('a push of more than 520 bytes');
+};
+
+const encodeNum = (v: number): Buffer => {
+  if (v === 0) return Buffer.alloc(0);
+  const out: number[] = [];
+  let a = Math.abs(v);
+  while (a) {
+    out.push(a & 0xff);
+    a >>= 8;
+  }
+  if (out[out.length - 1] & 0x80) out.push(v < 0 ? 0x80 : 0x00);
+  else if (v < 0) out[out.length - 1] |= 0x80;
+  return Buffer.from(out);
+};
+
+const num = (v: number): Buffer => {
+  if (v === 0) return Buffer.from([OP_0]);
+  if (v >= 1 && v <= 16) return Buffer.from([OP_1 + v - 1]);
+  return push(encodeNum(v));
+};
+
+export type Event =
+  | { type: 'T'; group: number; copies: number; position: null }
+  | { type: 'l'; group: number; copy: number; copies: number; position: number }
+  | { type: 'f'; group: null; copy: null; copies: number; position: number };
+
+/**
+ * The schedule as the order the script runs it: a tag check when a group opens, a lookup each time one of its copies is
+ * used.  `sizes` gives each group's join digit; the digit also says how many copies the group has.
+ */
+export function events(sched: string, sizes: string): { events: Event[]; copies: Record<number, number[]>; positions: number } {
+  const m = [...sizes].map((c) => (c === '2' ? 2 : 3));
+  const st: [number, number][] = [];
+  const list: Event[] = [];
+  const copies: Record<number, Record<number, number>> = {};
+  let pos = 0;
+  for (const c of sched) {
+    if (GROUPS.includes(c)) {
+      const g = GROUPS.indexOf(c);
+      for (let j = 0; j < m[g]; j++) st.push([g, j]);
+      list.push({ type: 'T', group: g, copies: st.length, position: null });
+    } else if (c === 'l') {
+      const top = st.pop();
+      if (!top) throw new Error('a lookup of the schedule has no group');
+      const [g, j] = top;
+      list.push({ type: 'l', group: g, copy: j, copies: st.length, position: pos });
+      (copies[g] ??= {})[j] = pos;
+      pos += 1;
+    } else if (c === 'f') {
+      list.push({ type: 'f', group: null, copy: null, copies: st.length, position: pos });
+      pos += 1;
+    } else {
+      throw new Error(`a schedule holds A to D, l and f: not ${JSON.stringify(c)}`);
+    }
+  }
+  if (st.length) throw new Error('a group of the schedule has lookups left');
+  const byGroup: Record<number, number[]> = {};
+  for (const g of Object.keys(copies).map(Number)) byGroup[g] = byGroup[g] ?? [];
+  for (const g of Object.keys(copies).map(Number)) {
+    byGroup[g] = Object.keys(copies[g]).map(Number).sort((a, b) => a - b).map((j) => copies[g][j]);
+  }
+  return { events: list, copies: byGroup, positions: pos };
+}
+
+/** The script, for a pool of commitments, the co-signing key, the window lengths, a schedule and its joins. */
+export function scriptOf(
+  coms: Uint8Array[],
+  pub: Uint8Array,
+  limits: number[],
+  sched: string,
+  sizes: string,
+): Buffer {
+  const n = coms.length;
+  const h = limits.length;
+  const { events: ev, copies: cp, positions: hh } = events(sched, sizes);
+  if (hh !== h) throw new Error(`the schedule has ${hh} positions, and there are ${h} lengths`);
+
+  type Label = [string, number];
+  const below: Label[] = Object.keys(cp)
+    .map(Number)
+    .sort((a, b) => a - b)
+    .map((g) => ['tag', g] as Label);
+  for (let i = h - 1; i >= 0; i--) {
+    below.push(['T', i], ['A', i], ['H', i], ['B', i], ['idx', i]);
+  }
+  let pool = n;
+  let top = 0;
+  const has = (a: Label, b: Label) => a[0] === b[0] && a[1] === b[1];
+  const indexOf = (label: Label) => below.findIndex((each) => has(each, label));
+  const depth = (label: Label) => top + pool + below.length - 1 - indexOf(label);
+
+  const parts: Buffer[] = [];
+  for (let j = n; j >= 1; j--) parts.push(push(coms[j - 1]));
+  for (const event of ev) {
+    if (event.type === 'T') {
+      for (const q of cp[event.group]) {
+        parts.push(num(depth(['idx', q])), Buffer.from([OP_ROLL]));
+        below.splice(indexOf(['idx', q]), 1);
+        top += 1;
+      }
+      parts.push(Buffer.from(JOINS[sizes[event.group]]));
+      top += 1;
+      parts.push(Buffer.from([OP_ROLL]));
+      pool -= 1;
+      parts.push(num(depth(['tag', event.group])), Buffer.from([OP_ROLL, OP_RIPEMD160, OP_EQUALVERIFY]));
+      below.splice(indexOf(['tag', event.group]), 1);
+      top -= 1;
+    } else {
+      if (event.type === 'f') {
+        parts.push(num(depth(['idx', event.position])), Buffer.from([OP_ROLL]));
+        below.splice(indexOf(['idx', event.position]), 1);
+        top += 1;
+      }
+      parts.push(Buffer.from([OP_ROLL]));
+      pool -= 1;
+      parts.push(num(depth(['H', event.position])), Buffer.from([OP_PICK, OP_HASH160, OP_EQUALVERIFY]));
+      top -= 1;
+    }
+  }
+  if (top !== 0) throw new Error(`the script would end with ${top} items above the pool`);
+  for (let i = 0; i < Math.floor(pool / 2); i++) parts.push(Buffer.from([OP_2DROP]));
+  if (pool % 2) parts.push(Buffer.from([OP_DROP]));
+  for (let i = 0; i < h; i++) {
+    parts.push(Buffer.from([OP_OVER]), num(3), Buffer.from([OP_PICK, OP_CHECKSIGVERIFY]));
+    parts.push(num(3), Buffer.from([OP_PICK, OP_SIZE]), num(limits[i]), Buffer.from([OP_EQUALVERIFY, OP_OVER, OP_CHECKSIGVERIFY]));
+    parts.push(Buffer.from([OP_CODESEPARATOR, OP_CHECKSIGVERIFY, OP_CHECKSIGVERIFY]));
+  }
+  parts.push(push(pub), Buffer.from([OP_CHECKSIG]));
+  return Buffer.concat(parts);
+}
+
+/** A commitment from an opening: what the script checks a position against. */
+export const commitment = (opening: Uint8Array): Buffer => hash160(Buffer.from(opening));
