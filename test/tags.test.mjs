@@ -32,3 +32,13 @@ for (const level of [64, 80]) {
     assert.equal(script.length, 2686);
   });
 }
+
+for (const level of [64, 80]) {
+  test(`level ${level}: the address is P2WSH of the script, as upstream published it`, async () => {
+    const bitcoin = await import('bitcoinjs-lib');
+    const lock = fixture(level);
+    const script = buildScript(lock);
+    const address = bitcoin.payments.p2wsh({ redeem: { output: script, network: bitcoin.networks.regtest } }).address;
+    assert.equal(address, lock.address);
+  });
+}

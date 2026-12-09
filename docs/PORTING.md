@@ -19,9 +19,12 @@ Each step is finished only when it matches the fixtures in `test/vectors/`, whic
 - [x] **1. Script** — build the witness script for a lock, byte for byte identical to `script` in
       `test/vectors/level64.lock.json` (2,686 B, 201 ops).  Done: `src/tags.ts` builds it byte for byte at levels 64
       and 80 (`test/tags.test.mjs`).
-- [ ] **2. Address** — `sha256(script)` under a P2WSH address, equal to the upstream address for the same lock.
-- [ ] **3. Predicate** — the opening check the script makes, ported from `qsb2/predicate.py`, validated against the
-      upstream witness in `test/vectors/level64.spend.hex`.
+- [x] **2. Address** — `sha256(script)` under a P2WSH address, equal to the upstream address for the same lock.
+      Done: `test/tags.test.mjs` compares against the address upstream printed when it made the lock.
+- [x] **3. Predicate** — the opening check the script makes, ported from `qsb2/predicate.py`, validated against the
+      upstream witness in `test/vectors/level{64,80}.spend.hex`.  Done: `test/conformance.test.mjs` locates the vault
+      input in the upstream spend, recomputes every position's digest pair, derives T, A, opening and B, and finds each
+      of them in the witness.
 - [ ] **4. Search** — the signer's loop over locktime and sequence, understanding the group joins; must find the same
       class of witness, and the tries over many runs must match upstream's `2^11.46` (64) and `2^27.46` (80).
 - [ ] **5. Levels** — the tables for 64, 72, 79, 80, 85, 87, 88, 93, 95 from `qsb2 count`, including the 9-position
