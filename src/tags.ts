@@ -11,6 +11,7 @@
  * compiles the same lock as upstream and compares the script byte for byte.
  */
 import { hash160 } from './codec.js';
+import { signOf } from './predicate.js';
 
 const OP_0 = 0x00;
 const OP_PUSHDATA1 = 0x4c;
@@ -185,3 +186,54 @@ export function scriptOf(
 
 /** A commitment from an opening: what the script checks a position against. */
 export const commitment = (opening: Uint8Array): Buffer => hash160(Buffer.from(opening));
+
+/** [(entry index, sign)] of the openings that pass one position at exactly `limit` bytes. */
+export function matches(s: bigint[], z0: bigint, z1: bigint, limit: number): [number, number][] {
+  const a = signOfAll(s, z0, z1, limit);
+  return a;
+}
+
+function signOfAll(s: bigint[], z0: bigint, z1: bigint, limit: number): [number, number][] {
+  const out: [number, number][] = [];
+  for (let j = 0; j < s.length; j++) {
+    for (const e of [1, -1]) {
+      // eslint-disable-next-line @typescript-eslint/no-use-before-define
+      if (signOf(z0, z1, s[j], limit) === e) {
+        out.push([j, e]);
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * The signer's test of one transaction: for each position an entry that passes, all distinct.  Positions are taken in
+ * order of their window (the strictest first), and a dead end backtracks — the same shape as upstream's try_tx.
+ */
+export function tryTx(s: bigint[], limits: number[], z: bigint[]): [number, number][] | null {
+  const order = [...limits.keys()].sort((a, b) => limits[a] - limits[b]);
+  const cand: [number, number][][] = new Array(limits.length);
+  const used = new Set<number>();
+  const out: (readonly [number, number])[] = new Array(limits.length);
+
+  const go = (at: number): boolean => {
+    if (at === order.length) return true;
+    const i = order[at];
+    if (!cand[i]) {
+      // z[i + 1] is the digest after the position, z[i] the one before it
+      const found = signOfAll(s, z[i + 1], z[i], limits[i]);
+      if (!found.length) return false;
+      cand[i] = found;
+    }
+    for (const [j, e] of cand[i]) {
+      if (used.has(j)) continue;
+      used.add(j);
+      out[i] = [j, e];
+      if (go(at + 1)) return true;
+      used.delete(j);
+    }
+    return false;
+  };
+  return go(0) ? (out as [number, number][]) : null;
+}

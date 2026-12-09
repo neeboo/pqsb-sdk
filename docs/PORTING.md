@@ -25,7 +25,7 @@ Each step is finished only when it matches the fixtures in `test/vectors/`, whic
       upstream witness in `test/vectors/level{64,80}.spend.hex`.  Done: `test/conformance.test.mjs` locates the vault
       input in the upstream spend, recomputes every position's digest pair, derives T, A, opening and B, and finds each
       of them in the witness.
-- [ ] **4. Search** — the signer's loop over locktime and sequence, understanding the group joins; must find the same
+- [ ] **4. Search** (partly done) — the signer's loop over locktime and sequence, understanding the group joins; must find the same
       class of witness, and the tries over many runs must match upstream's `2^11.46` (64) and `2^27.46` (80).
 - [ ] **5. Levels** — the tables for 64, 72, 79, 80, 85, 87, 88, 93, 95 from `qsb2 count`, including the 9-position
       82-commitment layouts (`AllBlClllllf`, joins `424`, cap 4).
