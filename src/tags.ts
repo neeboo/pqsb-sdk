@@ -237,3 +237,171 @@ export function tryTx(s: bigint[], limits: number[], z: bigint[]): [number, numb
   };
   return go(0) ? (out as [number, number][]) : null;
 }
+
+/** The picks, modelled: witness numbers by position, and whether every join points at its group's tag. */
+export function run(
+  n: number,
+  sched: string,
+  sizes: string,
+  byPos: number[],
+  tags: Record<number, number>,
+): { w: number[]; ok: boolean } | null {
+  const { events: ev, copies: cp, positions: h } = events(sched, sizes);
+  const pool = [...Array(n).keys()];
+  const w: number[] = new Array(h).fill(-1);
+  const trank: Record<number, [number, number]> = {};
+  let ok = true;
+  for (const event of ev) {
+    if (event.type === 'T') {
+      const g = event.group;
+      if (!pool.includes(tags[g])) return null;
+      trank[g] = [pool.indexOf(tags[g]), event.copies];
+      pool.splice(pool.indexOf(tags[g]), 1);
+    } else {
+      const p = event.position;
+      if (!pool.includes(byPos[p])) return null;
+      w[p] = pool.indexOf(byPos[p]) + event.copies;
+      pool.splice(pool.indexOf(byPos[p]), 1);
+      if (event.type === 'l' && p === cp[event.group][0]) {
+        const [r, ab] = trank[event.group];
+        ok = ok && joinOf(sizes[event.group], cp[event.group].map((q) => w[q])) - ab === r;
+      }
+    }
+  }
+  return { w, ok };
+}
+
+const joinOf = (kind: string, w: number[]): number =>
+  kind === '2' ? Math.abs(w[0] - w[1]) : kind === '3' ? w[0] + w[1] - w[2] : w[0] - w[1] + w[2];
+
+/** Where each group's tag check sits, and whether a group is closed before any other tag check comes. */
+function prepare(sched: string, sizes: string) {
+  const { events: ev, copies: cp, positions: h } = events(sched, sizes);
+  const groups = Object.keys(cp).map(Number);
+  const last: Record<number, number> = {};
+  const firstTag: Record<number, number> = {};
+  const inner: Record<number, boolean> = {};
+  for (const g of groups) {
+    last[g] = Math.max(...ev.map((e, i) => ((e.type === 'l' || e.type === 'f') && e.group === g ? i : -1)));
+    firstTag[g] = ev.findIndex((e) => e.type === 'T' && e.group === g);
+    inner[g] = !ev.some((e, i) => e.type === 'T' && i > firstTag[g] && i <= last[g]);
+  }
+  return { ev, cp, h, last, firstTag, inner };
+}
+
+/** The signer's tags: for each group the entry its joined number points at, which must not be one of the openings. */
+export function solveTags(n: number, sched: string, sizes: string, byPos: number[]): { tags: Record<number, number>; w: number[] } | null {
+  const { ev, cp, h, last, inner } = prepare(sched, sizes);
+  const opens = new Set(byPos);
+
+  const go = (
+    i: number,
+    pool: number[],
+    trank: Record<number, [number, number]>,
+    w: number[],
+    tags: Record<number, number>,
+  ): { tags: Record<number, number>; w: number[] } | null => {
+    if (i === ev.length) return { tags, w };
+    const event = ev[i];
+    if (event.type === 'T') {
+      const g = event.group;
+      let cands: number[];
+      if (inner[g]) {
+        // a group closed before the next tag check: the numbers of the lookups that follow move if the tag is taken
+        // from between them, so try each pattern of which ones moved
+        const pp = [...pool];
+        const r0: Record<number, number> = {};
+        const oo: Record<number, number> = {};
+        const ab: Record<number, number> = {};
+        for (let k = i + 1; k <= last[g]; k++) {
+          const e2 = ev[k];
+          const o = byPos[e2.position as number];
+          if (!pp.includes(o)) return null;
+          if (e2.type === 'l') {
+            r0[e2.copy as number] = pp.indexOf(o);
+            oo[e2.copy as number] = o;
+            ab[e2.copy as number] = e2.copies;
+          }
+          pp.splice(pp.indexOf(o), 1);
+        }
+        const m = cp[g].length;
+        cands = [];
+        for (let mask = 0; mask < 1 << m; mask++) {
+          const joined = joinOf(sizes[g], [...Array(m).keys()].map((q) => r0[q] - ((mask >> q) & 1) + ab[q]));
+          const R = joined - event.copies;
+          if (R >= 0 && R < pool.length) {
+            const t = pool[R];
+            if (!opens.has(t) && [...Array(m).keys()].every((q) => t < oo[q] === Boolean((mask >> q) & 1))) cands.push(t);
+          }
+        }
+      } else {
+        cands = pool.filter((t) => !opens.has(t));
+      }
+      for (const t of cands) {
+        const p2 = [...pool];
+        const r = p2.indexOf(t);
+        p2.splice(r, 1);
+        const got = go(i + 1, p2, { ...trank, [g]: [r, event.copies] }, w, { ...tags, [g]: t });
+        if (got) return got;
+      }
+      return null;
+    }
+    const o = byPos[event.position as number];
+    if (!pool.includes(o)) return null;
+    const w2 = [...w];
+    w2[event.position as number] = pool.indexOf(o) + event.copies;
+    const p2 = [...pool];
+    p2.splice(p2.indexOf(o), 1);
+    if (event.type === 'l' && i === last[event.group as number]) {
+      const [r, ab] = trank[event.group as number];
+      if (joinOf(sizes[event.group], cp[event.group].map((q) => w2[q])) - ab !== r) return null;
+    }
+    return go(i + 1, p2, trank, w2, tags);
+  };
+  return go(0, [...Array(n).keys()], {}, new Array(h).fill(-1), {});
+}
+
+/** How many (order of the openings, aim of the tags) the script would accept, counted up to cap + 1. */
+export function arrangements(n: number, sched: string, sizes: string, opens: number[], tags: number[], cap = 12): number {
+  const { ev, cp, h, last } = prepare(sched, sizes);
+  let found = 0;
+  const go = (
+    i: number,
+    pool: number[],
+    usedOpen: Set<number>,
+    usedTag: Set<number>,
+    trank: Record<number, [number, number]>,
+    w: number[],
+  ): void => {
+    if (found > cap) return;
+    if (i === ev.length) {
+      found += 1;
+      return;
+    }
+    const event = ev[i];
+    if (event.type === 'T') {
+      for (const t of tags) {
+        if (usedTag.has(t) || !pool.includes(t)) continue;
+        const p2 = [...pool];
+        const r = p2.indexOf(t);
+        p2.splice(r, 1);
+        go(i + 1, p2, usedOpen, new Set([...usedTag, t]), { ...trank, [event.group]: [r, event.copies] }, w);
+      }
+      return;
+    }
+    for (const o of opens) {
+      if (usedOpen.has(o) || !pool.includes(o)) continue;
+      const w2 = [...w];
+      w2[event.position as number] = pool.indexOf(o) + event.copies;
+      if (event.type === 'l' && i === last[event.group as number]) {
+        const [r, ab] = trank[event.group as number];
+        if (joinOf(sizes[event.group], cp[event.group].map((q) => w2[q])) - ab !== r) continue;
+      }
+      const p2 = [...pool];
+      p2.splice(p2.indexOf(o), 1);
+      go(i + 1, p2, new Set([...usedOpen, o]), usedTag, trank, w2);
+    }
+  };
+  go(0, [...Array(n).keys()], new Set(), new Set(), {}, new Array(h).fill(-1));
+  return found;
+}
