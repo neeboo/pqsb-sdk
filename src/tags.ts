@@ -10,7 +10,7 @@
  * Ported from qsb2/p2wsh_tags.py (script_of, events) and qsb2/script.py (push, num).  The test in `test/tags.test.mjs`
  * compiles the same lock as upstream and compares the script byte for byte.
  */
-import { hash160 } from './codec.js';
+import { der, hash160, R_X } from './codec.js';
 import { signOf } from './predicate.js';
 
 const OP_0 = 0x00;
@@ -422,3 +422,6 @@ export function arrangements(n: number, sched: string, sizes: string, opens: num
   go(0, [...Array(n).keys()], new Set(), new Set(), {}, new Array(h).fill(-1));
   return found;
 }
+
+/** The openings a vault commits to: SHA-256 of each is a tag, and hash160 of each is a commitment in the script. */
+export const openingsOf = (scalars: bigint[], hashtype = 1): Buffer[] => scalars.map((s) => der(R_X, s, hashtype));

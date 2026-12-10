@@ -15,6 +15,6 @@ export * from './predicate.js';
 export * from './serialize.js';
 export * from './runestone.js';
 export * from './vault.js';
-export { events, scriptOf as tagsScriptOf, commitment, matches, tryTx, GROUPS, JOINS, type Event } from './tags.js';
+export { events, scriptOf as tagsScriptOf, commitment, matches, tryTx, openingsOf, GROUPS, JOINS, type Event } from './tags.js';
 export * from './signer.js';
 export * from './message.js';
