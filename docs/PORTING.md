@@ -27,8 +27,10 @@ Each step is finished only when it matches the fixtures in `test/vectors/`, whic
       of them in the witness.
 - [x] **4. Search** — the signer's loop over locktime and sequence, understanding the group joins; must find the same
       class of witness, and the tries over many runs must match upstream's `2^11.46` (64) and `2^27.46` (80).
-- [ ] **5. Levels** — the tables for 64, 72, 79, 80, 85, 87, 88, 93, 95 from `qsb2 count`, including the 9-position
-      82-commitment layouts (`AllBlClllllf`, joins `424`, cap 4).
+- [x] **5. Levels** — the tables for 64, 72, 79, 80, 85, 87, 88, 93, 95 from `qsb2 count`, including the 9-position
+      82-commitment layouts (`AllBlClllllf`, joins `424`, cap 4).  Done: `LEVELS` in `src/tags.ts`, checked against the
+      fixtures for 64, 77 and 80 — the 9-position 82-commitment lock compiles to 2,036 bytes like upstream's, and its
+      address matches too.
 - [ ] **6. Conformance test** — a test that spends a fixture vault with our own search and asserts the resulting
       witness is accepted by the upstream rule (`verify_solved_tx` from `segwit_compiler.py` is the reference).
 

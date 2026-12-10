@@ -35,6 +35,23 @@ const OP_CHECKSIGVERIFY = 0xad;
 const OP_2DUP = 0x6e;
 const OP_3DUP = 0x6f;
 
+/**
+ * The layouts upstream makes, from `python3 -m qsb2 count`: lengths of T by position, commitments, schedule, joins,
+ * cap on the arrangements a spend may leave a forger.  A level is named by the whole bits of its bound.
+ */
+export const LEVELS: Record<number, { limits: number[]; commitments: number; sched: string; sizes: string; cap: number }> = {
+  64: { limits: [58, 59, 59, 59, 59, 59, 59, 59], commitments: 113, sched: 'AllBlCllllf', sizes: '422', cap: 1 },
+  72: { limits: [57, 59, 59, 59, 59, 59, 59, 59], commitments: 113, sched: 'AllBlCllllf', sizes: '422', cap: 1 },
+  77: { limits: [57, 59, 59, 59, 59, 59, 59, 59, 59], commitments: 82, sched: 'AllBlClllllf', sizes: '424', cap: 4 },
+  79: { limits: [56, 59, 59, 59, 59, 59, 59, 59], commitments: 113, sched: 'AlBllCllllf', sizes: '224', cap: 2 },
+  80: { limits: [56, 59, 59, 59, 59, 59, 59, 59], commitments: 113, sched: 'AllBlCllllf', sizes: '422', cap: 1 },
+  85: { limits: [56, 59, 59, 59, 59, 59, 59, 59, 59], commitments: 82, sched: 'AllBlClllllf', sizes: '424', cap: 4 },
+  87: { limits: [55, 59, 59, 59, 59, 59, 59, 59], commitments: 113, sched: 'AlBllCllllf', sizes: '224', cap: 2 },
+  88: { limits: [55, 59, 59, 59, 59, 59, 59, 59], commitments: 113, sched: 'AllBlCllllf', sizes: '422', cap: 1 },
+  93: { limits: [55, 59, 59, 59, 59, 59, 59, 59, 59], commitments: 82, sched: 'AllBlClllllf', sizes: '424', cap: 4 },
+  95: { limits: [54, 59, 59, 59, 59, 59, 59, 59], commitments: 113, sched: 'AlBllCllllf', sizes: '224', cap: 2 },
+};
+
 export const GROUPS = 'ABCD';
 export const JOINS: Record<string, number[]> = {
   '2': [OP_2DUP, OP_SUB, OP_ABS],
