@@ -2,7 +2,7 @@
  * The byte-level pieces of PQSB: secp256k1 constants, strict DER, script pushes and the two hashes.
  * Ported from pqai-btc-everything/implementation-app/qsb2/{ecc,script}.py; keep the two in step.
  */
-import { sha256 } from '@noble/hashes/sha2.js';
+import { sha256 as hash256 } from '@noble/hashes/sha2.js';
 import { ripemd160 } from '@noble/hashes/legacy.js';
 import * as ecc from 'tiny-secp256k1';
 
@@ -63,8 +63,10 @@ export function der(r: bigint, s: bigint, hashtype = 1): Buffer {
   return Buffer.concat([Buffer.from([0x30, body.length]), body, Buffer.from([hashtype])]);
 }
 
-export const sha256d = (b: Buffer): Buffer => Buffer.from(sha256(sha256(b)));
-export const hash160 = (b: Buffer): Buffer => Buffer.from(ripemd160(sha256(b)));
+export const sha256 = (b: Buffer): Buffer => Buffer.from(hash256(b));
+
+export const sha256d = (b: Buffer): Buffer => Buffer.from(hash256(hash256(b)));
+export const hash160 = (b: Buffer): Buffer => Buffer.from(ripemd160(hash256(b)));
 
 export function compress(point: Buffer): Buffer {
   if (point.length !== 33) throw new Error('not a compressed point');

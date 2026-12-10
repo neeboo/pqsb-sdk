@@ -72,7 +72,7 @@ const push = (data: Uint8Array): Buffer => {
   throw new Error('a push of more than 520 bytes');
 };
 
-const encodeNum = (v: number): Buffer => {
+export const encodeNum = (v: number): Buffer => {
   if (v === 0) return Buffer.alloc(0);
   const out: number[] = [];
   let a = Math.abs(v);

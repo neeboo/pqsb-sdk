@@ -31,8 +31,11 @@ Each step is finished only when it matches the fixtures in `test/vectors/`, whic
       82-commitment layouts (`AllBlClllllf`, joins `424`, cap 4).  Done: `LEVELS` in `src/tags.ts`, checked against the
       fixtures for 64, 77 and 80 — the 9-position 82-commitment lock compiles to 2,036 bytes like upstream's, and its
       address matches too.
-- [ ] **6. Conformance test** — a test that spends a fixture vault with our own search and asserts the resulting
-      witness is accepted by the upstream rule (`verify_solved_tx` from `segwit_compiler.py` is the reference).
+- [x] **6. Conformance test** — a test that spends a fixture vault with our own search and asserts the resulting
+      witness is accepted by the upstream rule.  Done: `tools/sign-spend.mjs` makes a vault from random secrets and
+      signs a spend of it; `tools/upstream-verify.py` runs upstream's own script model over the result.  The verdict is
+      `accepted=True` at level 64.  `test/roundtrip.test.mjs` repeats it when `PQSB_UPSTREAM` names the upstream
+      `implementation-app`.
 
 ## What must then be brought along
 

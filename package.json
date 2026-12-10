@@ -21,7 +21,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && node --test 'test/*.test.mjs'",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "npm run build",
+    "verify:upstream": "node tools/sign-spend.mjs --level 64 --out /tmp/roundtrip64.json"
   },
   "keywords": [
     "bitcoin",
